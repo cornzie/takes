@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
     <head>
-        @include('partials.head', ['title' => 'Find who thinks like you'])
+        @include('partials.head', ['title' => 'Take Twins'])
     </head>
     <body class="flex min-h-screen flex-col items-center justify-center bg-zinc-950 p-6 text-white">
         <main class="flex max-w-xl flex-col items-center gap-8 text-center">
