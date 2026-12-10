@@ -6,6 +6,7 @@ use App\Models\Take;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -13,6 +14,11 @@ use Livewire\Component;
 #[Title('Swipe')]
 class Swipe extends Component
 {
+    public const VOTES_PER_MINUTE = 40;
+
+    /** A whole venue may share one IP, so this is a ceiling, not a per-person cap. */
+    public const VOTES_PER_MINUTE_PER_IP = 600;
+
     #[Locked]
     public ?int $takeId = null;
 
@@ -33,6 +39,17 @@ class Swipe extends Component
         }
 
         $userId = (int) Auth::id();
+
+        // Open mode: cap how fast any one identity, and any one network, can vote.
+        $byUser = "vote:{$userId}";
+        $byIp = 'vote-ip:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($byUser, self::VOTES_PER_MINUTE)
+            || RateLimiter::tooManyAttempts($byIp, self::VOTES_PER_MINUTE_PER_IP)) {
+            return;
+        }
+        RateLimiter::hit($byUser, 60);
+        RateLimiter::hit($byIp, 60);
+
         $take = $this->takeId ? Take::query()->unseenBy($userId)->find($this->takeId) : null;
 
         if (! $take) {
