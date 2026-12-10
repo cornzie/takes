@@ -20,7 +20,7 @@ return new class extends Migration
             -- First row = twin, last row = nemesis.
             create or replace function my_matches(p_user bigint)
             returns table (other_id bigint, shared int, match_pct int)
-            language sql stable as $$
+            language sql stable set search_path = public as $$
               select o.voter_id,
                      count(*)::int,
                      round(100.0 * count(*) filter (where o.agree = m.agree) / count(*))::int
@@ -35,7 +35,7 @@ return new class extends Migration
             -- A name comes back only when BOTH people asked to reveal.
             create or replace function revealed_name(p_user bigint, p_other bigint)
             returns text
-            language sql stable as $$
+            language sql stable set search_path = public as $$
               select u.name from users u
               where u.id = p_other
                 and exists (select 1 from reveals where requester_id = p_user and target_id = p_other)
@@ -53,11 +53,21 @@ return new class extends Migration
               end loop;
             end $$;
 
+            -- Laravel calls these as the owner; the browser never may.
+            revoke execute on function my_matches(bigint) from public, anon, authenticated;
+            revoke execute on function revealed_name(bigint, bigint) from public, anon, authenticated;
+
+            -- Tables added later must not be open to the public API by default.
+            alter default privileges in schema public revoke all on tables from anon, authenticated;
+            alter default privileges in schema public revoke all on functions from public, anon, authenticated;
+
             drop policy if exists "public can read takes" on takes;
             create policy "public can read takes" on takes for select to anon, authenticated using (true);
         SQL);
 
-        // Realtime: broadcast changes to takes (hot/cold counts).
+        // Realtime: broadcast newly posted takes only. Publishing updates would
+        // stream each vote's hot/cold bump, which in a small room can reveal
+        // who voted which way. Counts refresh by polling instead.
         DB::unprepared(<<<'SQL'
             do $$
             begin
@@ -67,6 +77,9 @@ return new class extends Migration
                    where pubname = 'supabase_realtime' and tablename = 'takes'
                  ) then
                 alter publication supabase_realtime add table takes;
+              end if;
+              if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+                alter publication supabase_realtime set (publish = 'insert');
               end if;
             end $$;
         SQL);
@@ -79,6 +92,7 @@ return new class extends Migration
         }
 
         DB::unprepared(<<<'SQL'
+            drop policy if exists "public can read takes" on takes;
             drop function if exists my_matches(bigint);
             drop function if exists revealed_name(bigint, bigint);
         SQL);

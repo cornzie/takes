@@ -72,7 +72,7 @@ class DatabaseSeeder extends Seeder
             }
 
             foreach ($demo as $d => $user) {
-                if ($authorOf[$take->id] === $user->id) {
+                if ((int) $authorOf[$take->id] === $user->id) {
                     continue;
                 }
                 // Demo builder 1 is Test User's near-twin: same vote on all but every 7th take.
