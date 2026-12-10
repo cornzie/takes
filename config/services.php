@@ -36,8 +36,8 @@ return [
     ],
 
     'supabase' => [
-        // Public values only: the anon key is safe in the browser because RLS
-        // lets it read nothing but `takes`.
+        // Public values only. The anon key can read only id, body, spice and
+        // created_at on `takes`: no authors, votes or counts.
         'url' => env('SUPABASE_URL'),
         'anon_key' => env('SUPABASE_ANON_KEY'),
     ],

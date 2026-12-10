@@ -63,6 +63,9 @@ return new class extends Migration
 
             drop policy if exists "public can read takes" on takes;
             create policy "public can read takes" on takes for select to anon, authenticated using (true);
+            -- Counts stay server-side: polling hot/cold would reveal individual votes.
+            revoke select on takes from anon, authenticated;
+            grant select (id, body, spice, created_at) on takes to anon, authenticated;
         SQL);
 
         // Realtime: broadcast newly posted takes only. Publishing updates would

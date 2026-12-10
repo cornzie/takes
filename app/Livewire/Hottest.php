@@ -12,11 +12,14 @@ class Hottest extends Component
 {
     public ?string $justPosted = null;
 
+    public int $alerts = 0;
+
     /** Pushed from the browser by Supabase Realtime when anyone posts a take. */
     #[On('take-posted')]
     public function takePosted(string $body = ''): void
     {
         $this->justPosted = mb_substr($body, 0, 140);
+        $this->alerts++;
     }
 
     public function render()
@@ -27,6 +30,7 @@ class Hottest extends Component
             ->whereRaw('hot + cold > 0')
             ->orderByRaw('(hot + cold) - abs(hot - cold) * 2 desc')
             ->orderByRaw('hot + cold desc')
+            ->orderByDesc('id')
             ->limit(20)
             ->get();
 

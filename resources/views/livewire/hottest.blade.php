@@ -5,7 +5,7 @@
     </div>
 
     @if ($justPosted)
-        <div wire:key="just-{{ md5($justPosted) }}" x-data="{ show: true }" x-init="setTimeout(() => show = false, 6000)" x-show="show" x-transition
+        <div wire:key="just-{{ $alerts }}" x-data="{ show: true }" x-init="setTimeout(() => show = false, 6000)" x-show="show" x-transition
              class="rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-100">
             <span class="font-semibold">New take just dropped:</span> “{{ $justPosted }}”
         </div>
