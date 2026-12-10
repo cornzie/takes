@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Take;
+use App\Support\HeatRanking;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -25,18 +26,14 @@ class Hottest extends Component
 
     public function render(): View
     {
-        // "Hottest" = most divisive: lots of votes and close to a 50/50 split.
-        $takes = Take::query()
-            ->select(['id', 'body', 'spice', 'hot', 'cold'])
-            ->whereRaw('hot + cold > 0')
-            ->orderByRaw('(hot + cold) - abs(hot - cold) * 2 desc')
-            ->orderByRaw('hot + cold desc')
-            ->orderByDesc('id')
-            ->limit(20)
-            ->get();
+        $ranked = HeatRanking::ranked();
 
         return view('livewire.hottest', [
-            'takes' => $takes,
+            'top' => $ranked->take(5)->values(),
+            // The map plots every ranked take; the top five are picked out by number.
+            'points' => $ranked->take(60)->values(),
+            'maxVotes' => max(HeatRanking::MIN_TAKE_VOTES, (int) $ranked->max('total')),
+            'minVotes' => (int) ($ranked->min('total') ?? HeatRanking::MIN_TAKE_VOTES),
             'fresh' => Take::query()->select(['id', 'body', 'created_at'])->latest()->limit(5)->get(),
         ]);
     }
