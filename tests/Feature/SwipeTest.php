@@ -22,12 +22,25 @@ class SwipeTest extends TestCase
 
         Livewire::actingAs($user)->test(Swipe::class)
             ->assertSee('Tabs beat spaces')
-            ->call('vote', true)
+            ->call('vote', $take->id, true)
             ->assertSet('lastResult.percent', 100)
             ->assertSet('takeId', null);
 
         $this->assertDatabaseHas('votes', ['take_id' => $take->id, 'voter_id' => $user->id, 'agree' => true]);
         $this->assertSame(1, $take->fresh()->hot);
+    }
+
+    public function test_a_stale_vote_for_another_take_is_ignored(): void
+    {
+        $user = User::factory()->create();
+        Take::create(['body' => 'First']);
+        $other = Take::create(['body' => 'Second']);
+        $component = Livewire::actingAs($user)->test(Swipe::class);
+        $staleId = $component->get('takeId') === $other->id ? $other->id - 1 : $other->id;
+
+        $component->call('vote', $staleId, true);
+
+        $this->assertDatabaseCount('votes', 0);
     }
 
     public function test_own_takes_are_not_shown_for_voting(): void

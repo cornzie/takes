@@ -18,13 +18,14 @@
         <div
             wire:key="take-{{ $take->id }}"
             x-data="{ dx: 0, startX: null, sending: false,
-                send(agree) { if (this.sending) return; this.sending = true; this.dx = agree ? 600 : -600; $wire.vote(agree) },
+                send(agree) { if (this.sending) return; this.sending = true; this.dx = agree ? 600 : -600; $wire.vote({{ $take->id }}, agree) },
+                key(e, agree) { if (e.repeat || e.target.closest('input, textarea, select, [contenteditable]')) return; this.send(agree) },,
                 down(e) { this.startX = e.clientX },
                 move(e) { if (this.startX !== null) this.dx = e.clientX - this.startX },
                 up() { if (this.startX === null) return; this.startX = null;
                        if (Math.abs(this.dx) > 100) this.send(this.dx > 0); else this.dx = 0 } }"
-            x-on:keydown.right.window="send(true)"
-            x-on:keydown.left.window="send(false)"
+            x-on:keydown.right.window="key($event, true)"
+            x-on:keydown.left.window="key($event, false)"
             x-on:pointerdown="down($event)"
             x-on:pointermove.window="move($event)"
             x-on:pointerup.window="up()"
@@ -40,8 +41,8 @@
         </div>
 
         <div class="grid grid-cols-2 gap-3">
-            <flux:button wire:click="vote(false)" icon="hand-thumb-down">Disagree</flux:button>
-            <flux:button wire:click="vote(true)" variant="primary" icon="hand-thumb-up">Agree</flux:button>
+            <flux:button wire:click="vote({{ $take->id }}, false)" wire:loading.attr="disabled" icon="hand-thumb-down">Disagree</flux:button>
+            <flux:button wire:click="vote({{ $take->id }}, true)" wire:loading.attr="disabled" variant="primary" icon="hand-thumb-up">Agree</flux:button>
         </div>
     @else
         <div class="rounded-2xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-600">

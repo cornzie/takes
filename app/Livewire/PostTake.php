@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Take;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Validate;
@@ -19,19 +20,29 @@ class PostTake extends Component
 
     public function save(): void
     {
+        $this->body = trim($this->body);
         $this->validate();
         $userId = (int) Auth::id();
 
-        if ($this->postedCount() >= self::MAX_PER_USER) {
+        $saved = DB::transaction(function () use ($userId) {
+            // Lock the user's row so parallel requests can't both pass the limit check.
+            User::whereKey($userId)->lockForUpdate()->first();
+
+            if ($this->postedCount() >= self::MAX_PER_USER) {
+                return false;
+            }
+
+            $take = Take::create(['body' => $this->body]);
+            DB::table('take_authors')->insert(['take_id' => $take->id, 'author_id' => $userId]);
+
+            return true;
+        });
+
+        if (! $saved) {
             $this->addError('body', 'You can post up to '.self::MAX_PER_USER.' takes.');
 
             return;
         }
-
-        DB::transaction(function () use ($userId) {
-            $take = Take::create(['body' => trim($this->body)]);
-            DB::table('take_authors')->insert(['take_id' => $take->id, 'author_id' => $userId]);
-        });
 
         $this->reset('body');
         $this->posted = true;
