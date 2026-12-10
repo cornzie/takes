@@ -51,6 +51,31 @@ class GuestModeTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_in_app_browsers_and_cubot_phones_are_not_mistaken_for_bots(): void
+    {
+        foreach ([
+            'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 LinkedInApp/9.1',
+            'Mozilla/5.0 (Linux; Android 13) Chrome/120 Telegram-Android/10.0',
+            'Mozilla/5.0 (Linux; Android 12; Cubot KingKong 9) Chrome/120 Mobile Safari/537.36',
+        ] as $agent) {
+            Auth::forgetGuards();
+            $this->flushSession();
+            $this->withHeader('User-Agent', $agent)->get(route('swipe'))->assertOk();
+        }
+
+        $this->assertSame(3, User::count());
+    }
+
+    public function test_prefetches_are_refused_without_a_redirect_or_identity(): void
+    {
+        $this->withHeader('Sec-Purpose', 'prefetch;prerender')
+            ->get(route('swipe'))
+            ->assertStatus(503)
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->assertSame(0, User::count());
+    }
+
     public function test_a_guest_can_leave_to_log_in_with_a_real_account(): void
     {
         $this->get(route('swipe'));

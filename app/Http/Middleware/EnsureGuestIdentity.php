@@ -23,12 +23,21 @@ class EnsureGuestIdentity
 
     private const ANIMALS = ['Pangolin', 'Otter', 'Falcon', 'Badger', 'Llama', 'Gecko', 'Walrus', 'Lynx', 'Puffin', 'Mongoose', 'Yak', 'Narwhal'];
 
-    /** Crawlers, link previews and prefetchers: they see the landing page, never get an identity. */
-    private const BOT_PATTERN = '/bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|slack|discord|telegram|twitter|linkedin|headless/i';
+    /**
+     * Crawlers and link-preview fetchers, by their own bot names. Kept specific so
+     * in-app browsers (LinkedInApp, Telegram-Android) and phones like Cubot get in.
+     */
+    private const BOT_PATTERN = '/\\bbot\\b|bot\\/|slackbot|telegrambot|crawler|spider|slurp|facebookexternalhit|embedly|whatsapp\\/|headlesschrome|skypeuripreview/i';
 
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::check()) {
+            // Prefetch/prerender: refuse without redirecting, so the browser discards
+            // it and makes a real request when the person actually navigates.
+            if ($this->isPrefetch($request)) {
+                return response('', 503, ['Cache-Control' => 'no-store']);
+            }
+
             if (! $this->isRealVisit($request)) {
                 return redirect()->route('home');
             }
@@ -53,9 +62,12 @@ class EnsureGuestIdentity
 
         return $request->isMethod('GET')
             && $agent !== ''
-            && ! preg_match(self::BOT_PATTERN, $agent)
-            && $request->header('Purpose') !== 'prefetch'
-            && $request->header('Sec-Purpose') === null;
+            && ! preg_match(self::BOT_PATTERN, $agent);
+    }
+
+    private function isPrefetch(Request $request): bool
+    {
+        return $request->header('Purpose') === 'prefetch' || $request->header('Sec-Purpose') !== null;
     }
 
     private function createGuest(): User
