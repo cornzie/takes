@@ -20,7 +20,12 @@ class Take extends Model
 {
     protected $fillable = ['body', 'spice'];
 
-    /** Takes the user has not voted on and did not write. */
+    /**
+     * Takes the user has not voted on and did not write.
+     *
+     * @param  Builder<Take>  $query
+     * @return Builder<Take>
+     */
     public function scopeUnseenBy(Builder $query, int $userId): Builder
     {
         return $query

@@ -14,14 +14,28 @@ class Matches
     /** Must match `having count(*) >= 5` in the my_matches() migration. */
     public const MIN_SHARED = 5;
 
-    /** @return Collection<int, object{other_id: int, shared: int, match_pct: int}> */
+    /**
+     * Rows normalised to ints, since drivers differ in what they return.
+     *
+     * @return Collection<int, array{other_id: int, shared: int, match_pct: int}>
+     */
     public static function for(int $userId): Collection
     {
+        return collect(self::rows($userId))->map(fn (\stdClass $row): array => [
+            'other_id' => (int) $row->other_id,
+            'shared' => (int) $row->shared,
+            'match_pct' => (int) $row->match_pct,
+        ])->values();
+    }
+
+    /** @return array<int, \stdClass> */
+    private static function rows(int $userId): array
+    {
         if (DB::getDriverName() === 'pgsql') {
-            return collect(DB::select('select * from my_matches(?)', [$userId]));
+            return DB::select('select * from my_matches(?)', [$userId]);
         }
 
-        return collect(DB::select(<<<'SQL'
+        return DB::select(<<<'SQL'
             select o.voter_id as other_id,
                    count(*) as shared,
                    cast(round(100.0 * sum(case when o.agree = m.agree then 1 else 0 end) / count(*)) as integer) as match_pct
@@ -31,7 +45,7 @@ class Matches
             group by o.voter_id
             having count(*) >= ?
             order by 3 desc, 2 desc, 1
-        SQL, [$userId, self::MIN_SHARED]));
+        SQL, [$userId, self::MIN_SHARED]);
     }
 
     /** The other person's name, only if both of you asked to reveal. */

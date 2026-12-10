@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Take;
 use App\Models\User;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Validate;
@@ -48,7 +49,7 @@ class PostTake extends Component
         $this->posted = true;
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.post-take', ['remaining' => max(0, self::MAX_PER_USER - $this->postedCount())]);
     }

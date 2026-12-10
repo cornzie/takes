@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Take;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
@@ -63,7 +64,7 @@ class Swipe extends Component
         $this->nextTake();
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.swipe', [
             'take' => $this->takeId ? Take::find($this->takeId) : null,

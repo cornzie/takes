@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Take;
+use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -22,7 +23,7 @@ class Hottest extends Component
         $this->alerts++;
     }
 
-    public function render()
+    public function render(): View
     {
         // "Hottest" = most divisive: lots of votes and close to a 50/50 split.
         $takes = Take::query()
