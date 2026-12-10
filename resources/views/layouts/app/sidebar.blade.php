@@ -62,12 +62,13 @@
 
                                 <div class="grid flex-1 text-start text-sm leading-tight">
                                     <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
-                                    <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>
+                                    <flux:text class="truncate">{{ auth()->user()->is_guest ? __('Guest · no account needed') : auth()->user()->email }}</flux:text>
                                 </div>
                             </div>
                         </div>
                     </flux:menu.radio.group>
 
+                    @unless (auth()->user()->is_guest)
                     <flux:menu.separator />
 
                     <flux:menu.radio.group>
@@ -90,6 +91,7 @@
                             {{ __('Log out') }}
                         </flux:menu.item>
                     </form>
+                    @endunless
                 </flux:menu>
             </flux:dropdown>
         </flux:header>

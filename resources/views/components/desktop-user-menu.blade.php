@@ -14,9 +14,10 @@
             />
             <div class="grid flex-1 text-start text-sm leading-tight">
                 <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
-                <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>
+                <flux:text class="truncate">{{ auth()->user()->is_guest ? __('Guest · no account needed') : auth()->user()->email }}</flux:text>
             </div>
         </div>
+        @unless (auth()->user()->is_guest)
         <flux:menu.separator />
         <flux:menu.radio.group>
             <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
@@ -35,5 +36,6 @@
                 </flux:menu.item>
             </form>
         </flux:menu.radio.group>
+        @endunless
     </flux:menu>
 </flux:dropdown>

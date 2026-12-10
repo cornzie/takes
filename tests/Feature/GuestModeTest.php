@@ -1,0 +1,69 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\EnsureGuestIdentity;
+use App\Livewire\Swipe;
+use App\Models\Take;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class GuestModeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_visitor_gets_a_guest_identity_and_can_swipe(): void
+    {
+        Take::create(['body' => 'Open mode is fun']);
+
+        $this->get(route('swipe'))->assertOk()->assertSee('Open mode is fun')->assertSee('Guest');
+
+        $guest = User::sole();
+        $this->assertTrue($guest->is_guest);
+        $this->assertAuthenticatedAs($guest);
+        $this->assertStringEndsWith('@guests.invalid', $guest->email);
+    }
+
+    public function test_the_same_visitor_keeps_one_identity(): void
+    {
+        $this->get(route('swipe'));
+        $this->get(route('twins'));
+        $this->get(route('hottest'));
+
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_guest_creation_is_rate_limited_per_ip(): void
+    {
+        foreach (range(1, EnsureGuestIdentity::PER_IP_PER_HOUR) as $i) {
+            $this->get(route('swipe'))->assertOk();
+            auth()->logout();
+            $this->flushSession();
+        }
+
+        $this->get(route('swipe'))->assertStatus(429);
+    }
+
+    public function test_guests_cannot_open_account_settings(): void
+    {
+        $guest = User::factory()->create(['is_guest' => true]);
+
+        $this->actingAs($guest)->get(route('profile.edit'))->assertRedirect(route('swipe'));
+    }
+
+    public function test_votes_are_rate_limited(): void
+    {
+        $user = User::factory()->create();
+        $takes = collect(range(1, Swipe::VOTES_PER_MINUTE + 1))
+            ->map(fn (int $n) => Take::create(['body' => "Take {$n}"]));
+        $component = Livewire::actingAs($user)->test(Swipe::class);
+
+        foreach ($takes as $ignored) {
+            $component->call('vote', $component->get('takeId'), true);
+        }
+
+        $this->assertDatabaseCount('votes', Swipe::VOTES_PER_MINUTE);
+    }
+}

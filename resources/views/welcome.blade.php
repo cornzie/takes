@@ -10,7 +10,7 @@
             </div>
 
             <div class="space-y-3">
-                <h1 class="text-5xl font-bold tracking-tight">Take Twins</h1>
+                <h1 class="text-5xl font-bold tracking-tight">Takes Straight From the Oven 🔥</h1>
                 <p class="text-lg text-zinc-300">
                     Swipe on anonymous hot takes. We find your <span class="font-semibold text-emerald-400">twin</span>,
                     who votes most like you, and your <span class="font-semibold text-sky-400">nemesis</span>.
@@ -19,15 +19,13 @@
             </div>
 
             <div class="flex gap-3">
-                @auth
-                    <a href="{{ route('swipe') }}" class="rounded-lg bg-orange-500 px-6 py-3 font-semibold hover:bg-orange-400">Start swiping</a>
-                @else
-                    <a href="{{ route('register') }}" class="rounded-lg bg-orange-500 px-6 py-3 font-semibold hover:bg-orange-400">Find my twin</a>
-                    <a href="{{ route('login') }}" class="rounded-lg border border-zinc-700 px-6 py-3 font-semibold hover:bg-zinc-900">Log in</a>
-                @endauth
+                <a href="{{ route('swipe') }}" class="rounded-lg bg-orange-500 px-6 py-3 font-semibold hover:bg-orange-400">Start swiping</a>
+                <a href="{{ route('hottest') }}" class="rounded-lg border border-zinc-700 px-6 py-3 font-semibold hover:bg-zinc-900">See the hottest</a>
             </div>
 
-            <p class="text-sm text-zinc-500">Polls tell you what people think. Take Twins tells you who thinks like you.</p>
+            <p class="text-sm text-zinc-400">No account needed. Jump straight in.</p>
+
+            <p class="text-sm text-zinc-500">Polls tell you what people think. We tell you who thinks like you.</p>
         </main>
     </body>
 </html>

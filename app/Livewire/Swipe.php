@@ -6,6 +6,7 @@ use App\Models\Take;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -13,6 +14,8 @@ use Livewire\Component;
 #[Title('Swipe')]
 class Swipe extends Component
 {
+    public const VOTES_PER_MINUTE = 40;
+
     #[Locked]
     public ?int $takeId = null;
 
@@ -33,6 +36,13 @@ class Swipe extends Component
         }
 
         $userId = (int) Auth::id();
+
+        // Open mode: cap how fast any one identity can vote.
+        if (RateLimiter::tooManyAttempts("vote:{$userId}", self::VOTES_PER_MINUTE)) {
+            return;
+        }
+        RateLimiter::hit("vote:{$userId}", 60);
+
         $take = $this->takeId ? Take::query()->unseenBy($userId)->find($this->takeId) : null;
 
         if (! $take) {
