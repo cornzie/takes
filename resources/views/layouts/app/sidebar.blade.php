@@ -15,6 +15,9 @@
                     <flux:sidebar.item icon="fire" :href="route('swipe')" :current="request()->routeIs('swipe')" wire:navigate>
                         {{ __('Swipe') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="users" :href="route('twins')" :current="request()->routeIs('twins')" wire:navigate>
+                        {{ __('Twins') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 
