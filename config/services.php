@@ -42,4 +42,15 @@ return [
         'anon_key' => env('SUPABASE_ANON_KEY'),
     ],
 
+    'ipinfo' => [
+        // IPinfo Lite: ASN, network name and country for an IP. Free tier.
+        'token' => env('IPINFO_TOKEN'),
+    ],
+
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY', env('CLAUDE_API')),
+        // Small, fast model: used once per unfamiliar network, never per request.
+        'network_model' => env('ANTHROPIC_NETWORK_MODEL', 'claude-haiku-5-5'),
+    ],
+
 ];

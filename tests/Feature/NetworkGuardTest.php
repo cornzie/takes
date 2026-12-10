@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AsnVerdict;
+use App\Models\User;
+use App\Support\Network\AsnJudge;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Mockery\MockInterface;
+use Tests\TestCase;
+
+class NetworkGuardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.ipinfo.token' => 'test-token', 'services.anthropic.key' => 'test-key']);
+    }
+
+    private function network(string $asn, string $name, string $domain): void
+    {
+        Http::fake(['api.ipinfo.io/*' => Http::response([
+            'ip' => '203.0.113.9', 'asn' => $asn, 'as_name' => $name, 'as_domain' => $domain, 'country_code' => 'NG',
+        ])]);
+    }
+
+    private function visit(string $ip = '8.8.4.4'): TestResponse
+    {
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) Safari/604.1')
+            ->get(route('swipe'));
+    }
+
+    public function test_known_cloud_provider_is_blocked_without_asking_ai(): void
+    {
+        $this->network('AS16509', 'Amazon.com, Inc.', 'amazon.com');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldNotReceive('judge'));
+
+        $this->visit()->assertRedirect(route('home'))->assertSessionHas('network_blocked');
+
+        $this->assertSame(0, User::count());
+        $this->assertSame('list', AsnVerdict::findOrFail('AS16509')->source);
+    }
+
+    public function test_unfamiliar_network_is_judged_once_and_remembered(): void
+    {
+        $this->network('AS29465', 'MTN Nigeria', 'mtnnigeria.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')->once()
+            ->andReturn(['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Mobile carrier.']));
+
+        $this->visit()->assertOk();
+        Auth::forgetGuards();
+        $this->flushSession();
+        $this->visit()->assertOk();
+
+        $this->assertSame(2, User::count());
+        $guest = User::firstOrFail();
+        $this->assertSame('AS29465', $guest->asn);
+        $this->assertStringContainsString('iPhone', (string) $guest->user_agent);
+        $this->assertSame('ai', AsnVerdict::findOrFail('AS29465')->source);
+    }
+
+    public function test_network_judged_as_hosting_is_blocked_and_vpn_users_are_told_how_to_play(): void
+    {
+        $this->network('AS9009', 'M247 Europe SRL', 'm247.ro');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')->once()
+            ->andReturn(['verdict' => AsnVerdict::HOSTING, 'reason' => 'VPN hosting.']));
+
+        $this->visit()->assertRedirect(route('home'));
+        $this->get(route('home'))->assertSee('on a VPN or a server network')->assertSee(route('login'));
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_visitors_get_in_when_ipinfo_is_down(): void
+    {
+        Http::fake(['api.ipinfo.io/*' => Http::response('', 500)]);
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldNotReceive('judge'));
+
+        $this->visit()->assertOk();
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_visitors_get_in_when_ai_is_down_and_ai_is_not_retried_immediately(): void
+    {
+        $this->network('AS37148', 'Globacom', 'gloworld.com');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')->once()->andReturnNull());
+
+        $this->visit()->assertOk();
+        Auth::forgetGuards();
+        $this->flushSession();
+        $this->visit()->assertOk();
+
+        $this->assertSame(2, User::count());
+        $this->assertNull(AsnVerdict::find('AS37148'));
+    }
+
+    public function test_manual_override_wins(): void
+    {
+        $this->network('AS16509', 'Amazon.com, Inc.', 'amazon.com');
+        $this->artisan('asn:set', ['asn' => 'as16509', 'verdict' => 'residential'])->assertSuccessful();
+
+        $this->visit()->assertOk();
+    }
+
+    public function test_private_addresses_are_never_looked_up(): void
+    {
+        Http::fake();
+
+        $this->visit('127.0.0.1')->assertOk();
+        Http::assertNothingSent();
+    }
+}

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AsnVerdict;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -23,3 +24,24 @@ Artisan::command('guests:prune', function () {
 })->purpose('Delete guest identities that never voted, posted or asked to reveal');
 
 Schedule::command('guests:prune')->daily();
+
+Artisan::command('asn:list', function () {
+    $this->table(
+        ['ASN', 'Name', 'Domain', 'Verdict', 'Source', 'Reason'],
+        AsnVerdict::query()->orderBy('verdict')->get(['asn', 'as_name', 'as_domain', 'verdict', 'source', 'reason'])->toArray(),
+    );
+})->purpose('List network verdicts used by the open-mode spam guard');
+
+Artisan::command('asn:set {asn} {verdict}', function (string $asn, string $verdict) {
+    $allowed = [AsnVerdict::HOSTING, AsnVerdict::RESIDENTIAL, AsnVerdict::UNCLEAR];
+    if (! in_array($verdict, $allowed, true)) {
+        $this->error('Verdict must be one of: '.implode(', ', $allowed));
+
+        return 1;
+    }
+
+    AsnVerdict::updateOrCreate(['asn' => strtoupper($asn)], ['verdict' => $verdict, 'source' => 'manual', 'reason' => 'Set by hand.']);
+    $this->info(strtoupper($asn)." is now {$verdict}.");
+
+    return 0;
+})->purpose('Override the verdict for a network (ASN)');
