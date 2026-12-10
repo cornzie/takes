@@ -34,7 +34,7 @@
                     @elseif ($person['requested'])
                         <div class="rounded-lg bg-white/10 px-3 py-2 text-sm">Waiting for them to reveal too…</div>
                     @else
-                        <flux:button wire:click="reveal({{ $person['id'] }})" size="sm">Reveal</flux:button>
+                        <flux:button wire:click="reveal('{{ $kind }}')" size="sm">Reveal</flux:button>
                     @endif
                 </div>
             @endforeach

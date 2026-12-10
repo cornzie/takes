@@ -28,7 +28,7 @@ return new class extends Migration
               join votes o on o.take_id = m.take_id and o.voter_id <> m.voter_id
               where m.voter_id = p_user
               group by o.voter_id
-              having count(*) >= 5
+              having count(*) >= 5 -- keep in sync with App\Support\Matches::MIN_SHARED
               order by 3 desc, 2 desc, 1;
             $$;
 

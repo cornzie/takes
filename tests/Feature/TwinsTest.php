@@ -28,10 +28,9 @@ class TwinsTest extends TestCase
         }
 
         $page = Livewire::actingAs($me)->test(Twins::class)
-            ->assertSee('100%')
-            ->assertSee('0%')
+            ->assertSeeInOrder(['Take twin', '100%', 'Nemesis', '0%'])
             ->assertDontSee($twin->name)
-            ->call('reveal', $twin->id)
+            ->call('reveal', 'twin')
             ->assertSee('Waiting for them');
 
         DB::table('reveals')->insert(['requester_id' => $twin->id, 'target_id' => $me->id]);
@@ -41,11 +40,11 @@ class TwinsTest extends TestCase
 
     public function test_cannot_request_reveal_of_someone_you_did_not_match(): void
     {
-        [$me, $stranger] = User::factory()->count(2)->create();
+        $me = User::factory()->create();
 
         Livewire::actingAs($me)->test(Twins::class)
             ->assertSee('No twin yet')
-            ->call('reveal', $stranger->id);
+            ->call('reveal', 'twin');
 
         $this->assertDatabaseCount('reveals', 0);
     }

@@ -19,25 +19,36 @@ class Twins extends Component
         return Matches::for((int) Auth::id());
     }
 
-    public function reveal(int $otherId): void
+    /** Twin and nemesis rows. No nemesis unless it is less alike than the twin. */
+    #[Computed]
+    public function pair(): Collection
     {
-        // Only people you actually matched with can be asked.
-        if (! $this->matches->contains('other_id', $otherId)) {
+        $twin = $this->matches->first();
+        $nemesis = $this->matches->count() > 1 ? $this->matches->last() : null;
+
+        if ($twin && $nemesis && (int) $nemesis->match_pct >= (int) $twin->match_pct) {
+            $nemesis = null;
+        }
+
+        return collect(['twin' => $twin, 'nemesis' => $nemesis])->filter();
+    }
+
+    /** Request a reveal by slot, so user ids never reach the page. */
+    public function reveal(string $slot): void
+    {
+        $match = $this->pair->get($slot);
+
+        if (! $match) {
             return;
         }
 
-        DB::table('reveals')->insertOrIgnore(['requester_id' => Auth::id(), 'target_id' => $otherId]);
+        DB::table('reveals')->insertOrIgnore(['requester_id' => Auth::id(), 'target_id' => (int) $match->other_id]);
     }
 
     public function render()
     {
         $userId = (int) Auth::id();
-        $matches = $this->matches;
-        $people = collect([
-            'twin' => $matches->first(),
-            'nemesis' => $matches->count() > 1 ? $matches->last() : null,
-        ])->filter()->map(fn (object $m) => [
-            'id' => (int) $m->other_id,
+        $people = $this->pair->map(fn (object $m) => [
             'shared' => (int) $m->shared,
             'pct' => (int) $m->match_pct,
             'requested' => DB::table('reveals')->where(['requester_id' => $userId, 'target_id' => $m->other_id])->exists(),

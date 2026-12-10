@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Matches
 {
+    /** Must match `having count(*) >= 5` in the my_matches() migration. */
     public const MIN_SHARED = 5;
 
     /** @return Collection<int, object{other_id: int, shared: int, match_pct: int}> */
