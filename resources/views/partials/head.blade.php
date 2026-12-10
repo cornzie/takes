@@ -9,6 +9,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+@if (config('database.default') === 'pgsql' && config('services.supabase.url') && config('services.supabase.anon_key'))
+    <meta name="supabase-url" content="{{ config('services.supabase.url') }}">
+    <meta name="supabase-anon-key" content="{{ config('services.supabase.anon_key') }}">
+@endif
+
 @fonts
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])

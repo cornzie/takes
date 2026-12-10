@@ -11,9 +11,15 @@
             </flux:sidebar.header>
 
             <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
+                <flux:sidebar.group :heading="__('Takes')" class="grid">
+                    <flux:sidebar.item icon="fire" :href="route('swipe')" :current="request()->routeIs('swipe')" wire:navigate>
+                        {{ __('Swipe') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="users" :href="route('twins')" :current="request()->routeIs('twins')" wire:navigate>
+                        {{ __('Twins') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="chart-bar" :href="route('hottest')" :current="request()->routeIs('hottest')" wire:navigate>
+                        {{ __('Hottest') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>

@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'supabase' => [
+        // Public values only. The anon key can read only id, body, spice and
+        // created_at on `takes`: no authors, votes or counts.
+        'url' => env('SUPABASE_URL'),
+        'anon_key' => env('SUPABASE_ANON_KEY'),
+    ],
+
 ];
