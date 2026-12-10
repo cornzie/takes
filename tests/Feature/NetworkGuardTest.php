@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\AsnVerdict;
 use App\Models\User;
 use App\Support\Network\AsnJudge;
+use App\Support\Network\NetworkGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -113,5 +115,37 @@ class NetworkGuardTest extends TestCase
 
         $this->visit('127.0.0.1')->assertOk();
         Http::assertNothingSent();
+    }
+
+    public function test_ipinfo_token_is_sent_in_a_header_not_the_url(): void
+    {
+        $this->network('AS7922', 'Comcast Cable', 'comcast.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')
+            ->andReturn(['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Home ISP.']));
+
+        $this->visit()->assertOk();
+
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-token')
+            && ! str_contains($request->url(), 'test-token'));
+    }
+
+    public function test_any_failure_inside_the_guard_lets_the_visitor_in(): void
+    {
+        $this->network('AS7922', 'Comcast Cable', 'comcast.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')
+            ->andThrow(new \RuntimeException('boom')));
+
+        $this->visit()->assertOk();
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_ai_calls_for_new_networks_are_capped(): void
+    {
+        RateLimiter::increment('asn-judge', 3600, NetworkGuard::AI_CALLS_PER_HOUR);
+        $this->network('AS7922', 'Comcast Cable', 'comcast.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldNotReceive('judge'));
+
+        $this->visit()->assertOk();
+        $this->assertNull(AsnVerdict::find('AS7922'));
     }
 }

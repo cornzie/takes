@@ -4,6 +4,9 @@ namespace App\Support\Network;
 
 use App\Models\AsnVerdict;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+use Throwable;
 
 /**
  * Decides whether a new guest identity may be created from a network.
@@ -15,9 +18,12 @@ class NetworkGuard
     /** Clear-cut hosting providers: no AI call needed. */
     public const KNOWN_HOSTING_DOMAINS = [
         'amazon.com', 'amazonaws.com', 'digitalocean.com', 'hetzner.com', 'hetzner.de', 'ovh.com', 'ovhcloud.com',
-        'linode.com', 'vultr.com', 'choopa.com', 'contabo.com', 'leaseweb.com', 'scaleway.com', 'oracle.com',
-        'alibabacloud.com', 'aliyun.com', 'm247.com', 'datacamp.co.uk', 'hostinger.com', 'ionos.com', 'azure.com',
+        'linode.com', 'vultr.com', 'choopa.com', 'contabo.com', 'leaseweb.com', 'scaleway.com',
+        'alibabacloud.com', 'aliyun.com', 'm247.com', 'datacamp.co.uk', 'hostinger.com',
     ];
+
+    /** Ceiling on AI calls for never-seen networks, across the whole app. */
+    public const AI_CALLS_PER_HOUR = 200;
 
     public function __construct(private IpInfo $ipInfo, private AsnJudge $judge) {}
 
@@ -26,15 +32,20 @@ class NetworkGuard
      */
     public function check(string $ip): array
     {
-        $info = $this->ipInfo->lookup($ip);
+        try {
+            $info = $this->ipInfo->lookup($ip);
 
-        if ($info === null) {
+            if ($info === null) {
+                return ['blocked' => false, 'asn' => null];
+            }
+
+            return ['blocked' => $this->verdictFor($info) === AsnVerdict::HOSTING, 'asn' => $info['asn']];
+        } catch (Throwable $e) {
+            // Whatever goes wrong (DB, cache, SDK), let the visitor in.
+            Log::warning('Network guard failed open', ['error' => $e->getMessage()]);
+
             return ['blocked' => false, 'asn' => null];
         }
-
-        $verdict = $this->verdictFor($info);
-
-        return ['blocked' => $verdict === AsnVerdict::HOSTING, 'asn' => $info['asn']];
     }
 
     /**
@@ -56,6 +67,12 @@ class NetworkGuard
         if (Cache::has($backoff)) {
             return AsnVerdict::UNCLEAR;
         }
+
+        // Spoofed or random IPs could otherwise force one AI call per new network.
+        if (RateLimiter::tooManyAttempts('asn-judge', self::AI_CALLS_PER_HOUR)) {
+            return AsnVerdict::UNCLEAR;
+        }
+        RateLimiter::hit('asn-judge', 3600);
 
         $judged = $this->judge->judge($info);
         if ($judged === null) {

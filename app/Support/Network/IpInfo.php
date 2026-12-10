@@ -31,8 +31,9 @@ class IpInfo
         }
 
         try {
-            $response = Http::timeout(3)->acceptJson()
-                ->get('https://api.ipinfo.io/lite/'.urlencode($ip), ['token' => $token]);
+            // Token in a header, not the URL, so it never shows up in error messages or logs.
+            $response = Http::timeout(3)->connectTimeout(2)->acceptJson()->withToken($token)
+                ->get('https://api.ipinfo.io/lite/'.urlencode($ip));
         } catch (Throwable $e) {
             Log::warning('IPinfo lookup failed', ['error' => $e->getMessage()]);
 
