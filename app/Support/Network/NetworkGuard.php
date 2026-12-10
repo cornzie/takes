@@ -4,7 +4,6 @@ namespace App\Support\Network;
 
 use App\Models\AsnVerdict;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
@@ -41,8 +40,9 @@ class NetworkGuard
 
             return ['blocked' => $this->verdictFor($info) === AsnVerdict::HOSTING, 'asn' => $info['asn']];
         } catch (Throwable $e) {
-            // Whatever goes wrong (DB, cache, SDK), let the visitor in.
-            Log::warning('Network guard failed open', ['error' => $e->getMessage()]);
+            // Whatever goes wrong (DB, cache, SDK), let the visitor in, but report it
+            // with its stack trace so a bug that disables the guard gets noticed.
+            report($e);
 
             return ['blocked' => false, 'asn' => null];
         }
@@ -68,13 +68,20 @@ class NetworkGuard
             return AsnVerdict::UNCLEAR;
         }
 
-        // Spoofed or random IPs could otherwise force one AI call per new network.
-        if (RateLimiter::tooManyAttempts('asn-judge', self::AI_CALLS_PER_HOUR)) {
+        // No API key: nothing to ask, and no reason to use up the hourly cap.
+        if (! $this->judge->isConfigured()) {
             return AsnVerdict::UNCLEAR;
         }
-        RateLimiter::hit('asn-judge', 3600);
 
-        $judged = $this->judge->judge($info);
+        // Spoofed or random IPs could otherwise force one AI call per new network.
+        $judged = null;
+        $allowed = RateLimiter::attempt('asn-judge', self::AI_CALLS_PER_HOUR, function () use ($info, &$judged) {
+            $judged = $this->judge->judge($info);
+        }, 3600);
+
+        if (! $allowed) {
+            return AsnVerdict::UNCLEAR;
+        }
         if ($judged === null) {
             Cache::put($backoff, true, now()->addMinutes(10));
 

@@ -41,7 +41,7 @@ class NetworkGuardTest extends TestCase
     public function test_known_cloud_provider_is_blocked_without_asking_ai(): void
     {
         $this->network('AS16509', 'Amazon.com, Inc.', 'amazon.com');
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldNotReceive('judge'));
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldNotReceive('judge'));
 
         $this->visit()->assertRedirect(route('home'))->assertSessionHas('network_blocked');
 
@@ -52,7 +52,7 @@ class NetworkGuardTest extends TestCase
     public function test_unfamiliar_network_is_judged_once_and_remembered(): void
     {
         $this->network('AS29465', 'MTN Nigeria', 'mtnnigeria.net');
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')->once()
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')->once()
             ->andReturn(['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Mobile carrier.']));
 
         $this->visit()->assertOk();
@@ -70,7 +70,7 @@ class NetworkGuardTest extends TestCase
     public function test_network_judged_as_hosting_is_blocked_and_vpn_users_are_told_how_to_play(): void
     {
         $this->network('AS9009', 'M247 Europe SRL', 'm247.ro');
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')->once()
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')->once()
             ->andReturn(['verdict' => AsnVerdict::HOSTING, 'reason' => 'VPN hosting.']));
 
         $this->visit()->assertRedirect(route('home'));
@@ -81,7 +81,7 @@ class NetworkGuardTest extends TestCase
     public function test_visitors_get_in_when_ipinfo_is_down(): void
     {
         Http::fake(['api.ipinfo.io/*' => Http::response('', 500)]);
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldNotReceive('judge'));
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldNotReceive('judge'));
 
         $this->visit()->assertOk();
         $this->assertSame(1, User::count());
@@ -90,7 +90,7 @@ class NetworkGuardTest extends TestCase
     public function test_visitors_get_in_when_ai_is_down_and_ai_is_not_retried_immediately(): void
     {
         $this->network('AS37148', 'Globacom', 'gloworld.com');
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')->once()->andReturnNull());
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')->once()->andReturnNull());
 
         $this->visit()->assertOk();
         Auth::forgetGuards();
@@ -120,7 +120,7 @@ class NetworkGuardTest extends TestCase
     public function test_ipinfo_token_is_sent_in_a_header_not_the_url(): void
     {
         $this->network('AS7922', 'Comcast Cable', 'comcast.net');
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')
             ->andReturn(['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Home ISP.']));
 
         $this->visit()->assertOk();
@@ -132,7 +132,7 @@ class NetworkGuardTest extends TestCase
     public function test_any_failure_inside_the_guard_lets_the_visitor_in(): void
     {
         $this->network('AS7922', 'Comcast Cable', 'comcast.net');
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldReceive('judge')
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')
             ->andThrow(new \RuntimeException('boom')));
 
         $this->visit()->assertOk();
@@ -143,7 +143,7 @@ class NetworkGuardTest extends TestCase
     {
         RateLimiter::increment('asn-judge', 3600, NetworkGuard::AI_CALLS_PER_HOUR);
         $this->network('AS7922', 'Comcast Cable', 'comcast.net');
-        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->shouldNotReceive('judge'));
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldNotReceive('judge'));
 
         $this->visit()->assertOk();
         $this->assertNull(AsnVerdict::find('AS7922'));
