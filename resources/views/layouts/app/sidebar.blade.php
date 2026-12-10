@@ -18,6 +18,9 @@
                     <flux:sidebar.item icon="users" :href="route('twins')" :current="request()->routeIs('twins')" wire:navigate>
                         {{ __('Twins') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="chart-bar" :href="route('hottest')" :current="request()->routeIs('hottest')" wire:navigate>
+                        {{ __('Hottest') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

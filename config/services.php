@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'supabase' => [
+        // Public values only: the anon key is safe in the browser because RLS
+        // lets it read nothing but `takes`.
+        'url' => env('SUPABASE_URL'),
+        'anon_key' => env('SUPABASE_ANON_KEY'),
+    ],
+
 ];
