@@ -147,7 +147,12 @@ class NetworkGuardTest extends TestCase
     {
         $this->network('AS29465', 'MTN Nigeria', 'mtnnigeria.net');
         $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')->once()
-            ->andReturn(['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Mobile carrier.']));
+            ->andReturnUsing(function () {
+                // The slot is taken before the call, not after it.
+                $this->assertSame(1, RateLimiter::attempts('asn-judge'));
+
+                return ['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Mobile carrier.'];
+            }));
 
         $this->visit()->assertOk();
 
@@ -174,5 +179,32 @@ class NetworkGuardTest extends TestCase
 
         $this->visit()->assertOk();
         $this->assertNull(AsnVerdict::find('AS7922'));
+    }
+
+    public function test_the_last_call_under_the_cap_is_still_made(): void
+    {
+        RateLimiter::increment('asn-judge', 3600, NetworkGuard::AI_CALLS_PER_HOUR - 1);
+        $this->network('AS7922', 'Comcast Cable', 'comcast.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')->once()
+            ->andReturn(['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Home ISP.']));
+
+        $this->visit()->assertOk();
+        $this->assertSame(AsnVerdict::RESIDENTIAL, AsnVerdict::findOrFail('AS7922')->verdict);
+    }
+
+    public function test_a_verdict_stored_first_by_someone_else_wins(): void
+    {
+        $this->network('AS7922', 'Comcast Cable', 'comcast.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')->once()
+            ->andReturnUsing(function () {
+                // A manual override lands while the AI is thinking.
+                AsnVerdict::create(['asn' => 'AS7922', 'verdict' => AsnVerdict::HOSTING, 'source' => 'manual', 'reason' => 'Admin says so.']);
+
+                return ['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Home ISP.'];
+            }));
+
+        $this->visit()->assertRedirect(route('home'));
+        $this->assertSame('manual', AsnVerdict::findOrFail('AS7922')->source);
+        $this->assertSame(0, User::count());
     }
 }

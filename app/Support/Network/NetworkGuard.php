@@ -62,14 +62,16 @@ class NetworkGuard
             return $this->remember($info, AsnVerdict::HOSTING, 'list', 'Known cloud/hosting provider.');
         }
 
-        // Don't hammer the AI while it's failing: skip this network for 10 minutes.
-        $backoff = "asn-judge-failed:{$info['asn']}";
-        if (Cache::has($backoff)) {
+        // No API key: nothing to ask, and no reason to use up the hourly cap.
+        if (! $this->judge->isConfigured()) {
             return AsnVerdict::UNCLEAR;
         }
 
-        // No API key: nothing to ask, and no reason to use up the hourly cap.
-        if (! $this->judge->isConfigured()) {
+        // One AI call per network at a time, and none for 10 minutes after a
+        // failure. Cache::add is atomic: only the first concurrent visitor gets
+        // through; the key stays if judge() fails or throws.
+        $backoff = "asn-judge-failed:{$info['asn']}";
+        if (! Cache::add($backoff, true, now()->addMinutes(10))) {
             return AsnVerdict::UNCLEAR;
         }
 
@@ -80,16 +82,16 @@ class NetworkGuard
             return AsnVerdict::UNCLEAR;
         }
 
-        // Back off first: if judge() throws, the next visitor still skips this network.
-        Cache::put($backoff, true, now()->addMinutes(10));
         $judged = $this->judge->judge($info);
-
         if ($judged === null) {
             return AsnVerdict::UNCLEAR;
         }
+
+        // Store the paid-for verdict before lifting the backoff.
+        $verdict = $this->remember($info, $judged['verdict'], 'ai', $judged['reason']);
         Cache::forget($backoff);
 
-        return $this->remember($info, $judged['verdict'], 'ai', $judged['reason']);
+        return $verdict;
     }
 
     /**
@@ -98,7 +100,7 @@ class NetworkGuard
     private function remember(array $info, string $verdict, string $source, string $reason): string
     {
         // createOrFirst: two first visits from the same network at once don't collide.
-        AsnVerdict::createOrFirst(['asn' => $info['asn']], [
+        $row = AsnVerdict::createOrFirst(['asn' => $info['asn']], [
             'as_name' => $info['as_name'] !== null ? mb_substr($info['as_name'], 0, 255) : null,
             'as_domain' => $info['as_domain'] !== null ? mb_substr($info['as_domain'], 0, 255) : null,
             'verdict' => $verdict,
@@ -106,6 +108,7 @@ class NetworkGuard
             'reason' => $reason,
         ]);
 
-        return $verdict;
+        // If another request (or a manual override) stored one first, that one wins.
+        return $row->verdict;
     }
 }
