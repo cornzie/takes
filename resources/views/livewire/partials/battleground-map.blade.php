@@ -16,7 +16,8 @@
     $rank = array_flip($topIds);
 @endphp
 
-<section class="viz rounded-2xl border border-zinc-700/70 bg-zinc-900/60 p-4 sm:p-6"
+{{-- Keyed to the data: when a poll changes it, the map is rebuilt and any open tooltip goes with it. --}}
+<section wire:key="map-{{ md5(json_encode($points)) }}" class="viz rounded-2xl border border-zinc-700/70 bg-zinc-900/60 p-4 sm:p-6"
          x-data="{ tip: null }">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <flux:heading>Battleground map</flux:heading>
@@ -24,8 +25,8 @@
     </div>
 
     <div class="relative mt-4">
-        <svg viewBox="0 0 {{ $W }} {{ $H }}" class="h-auto w-full overflow-visible" role="img"
-             aria-label="Scatter of {{ $points->count() }} ranked takes by agree percentage and votes">
+        <svg viewBox="0 0 {{ $W }} {{ $H }}" class="h-auto w-full overflow-visible" role="group"
+             aria-label="Map of {{ $points->count() }} ranked takes by agree percentage and votes. The same data is in the table below.">
             {{-- The battleground band --}}
             <rect x="{{ $x(40) }}" y="{{ $T }}" width="{{ $x(60) - $x(40) }}" height="{{ $ph }}" fill="#f97316" fill-opacity="0.08" />
             <text x="{{ $x(50) }}" y="{{ $T - 14 }}" text-anchor="middle" class="fill-orange-300 text-[11px] font-semibold uppercase tracking-widest">The Battleground</text>
@@ -48,11 +49,14 @@
                 @php($isTop = isset($rank[$p['id']]))
                 @php($cx = $x($p['agree_pct']))
                 @php($cy = $y($p['total']))
-                <g wire:key="dot-{{ $p['id'] }}" tabindex="0" class="cursor-pointer outline-none"
+                <g wire:key="dot-{{ $p['id'] }}" tabindex="0" role="img" class="group cursor-pointer outline-none"
+                   aria-label="{{ $p['body'] }}: {{ $p['heat'] }} degrees, {{ $p['agree_pct'] }}% agree, {{ $p['total'] }} votes"
                    x-on:mouseenter="tip = @js(['x' => $cx / $W * 100, 'y' => $cy / $H * 100, 'body' => $p['body'], 'agree' => $p['agree_pct'], 'votes' => $p['total'], 'heat' => $p['heat']])"
                    x-on:focus="tip = @js(['x' => $cx / $W * 100, 'y' => $cy / $H * 100, 'body' => $p['body'], 'agree' => $p['agree_pct'], 'votes' => $p['total'], 'heat' => $p['heat']])"
                    x-on:mouseleave="tip = null" x-on:blur="tip = null">
                     <circle cx="{{ $cx }}" cy="{{ $cy }}" r="12" fill="transparent" />
+                    {{-- Visible keyboard focus --}}
+                    <circle cx="{{ $cx }}" cy="{{ $cy }}" r="13" fill="none" stroke="#fdba74" stroke-width="2" class="opacity-0 group-focus-visible:opacity-100" />
                     @if ($isTop)
                         <circle cx="{{ $cx }}" cy="{{ $cy }}" r="9" fill="#fafafa" stroke="#18181b" stroke-width="2" />
                         <text x="{{ $cx }}" y="{{ $cy + 3.5 }}" text-anchor="middle" class="pointer-events-none fill-zinc-900 text-[10px] font-bold">{{ $rank[$p['id']] + 1 }}</text>

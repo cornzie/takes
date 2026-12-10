@@ -38,7 +38,7 @@ class HottestTest extends TestCase
 
     private function heatOf(Take $take): ?int
     {
-        return HeatRanking::ranked()->firstWhere('id', $take->id)['heat'] ?? null;
+        return HeatRanking::compute()->firstWhere('id', $take->id)['heat'] ?? null;
     }
 
     public function test_an_even_split_beats_a_lopsided_take(): void
@@ -52,7 +52,34 @@ class HottestTest extends TestCase
         $this->assertGreaterThan($this->heatOf($lopsided), $this->heatOf($split));
 
         Livewire::actingAs($voters->first())->test(Hottest::class)
-            ->assertSeeInOrder(['#1 hottest take', 'Split down the middle', 'Everyone agrees']);
+            ->assertViewHas('top', fn ($top) => $top->first()['body'] === 'Split down the middle')
+            // The hero quotes its take in curly quotes; the #2–#5 rows don't.
+            ->assertSeeInOrder(['#1 hottest take', '“Split down the middle”', '#2', 'Everyone agrees']);
+    }
+
+    public function test_votes_on_the_ranked_take_do_not_count_towards_the_voter_bar(): void
+    {
+        // Each voter has 4 filler votes + 1 on the target = 5 total, but only 4 elsewhere.
+        $filler = collect(range(1, HeatRanking::MIN_VOTER_VOTES - 1))->map(fn (int $n) => Take::create(['body' => "Filler {$n}"]));
+        $voters = User::factory()->count(10)->create()->each(function (User $u) use ($filler) {
+            foreach ($filler as $t) {
+                DB::table('votes')->insert(['take_id' => $t->id, 'voter_id' => $u->id, 'agree' => true]);
+            }
+        });
+        $take = Take::create(['body' => 'Sock puppets']);
+        $this->vote($take, $voters, 5);
+
+        $this->assertNull($this->heatOf($take));
+    }
+
+    public function test_takes_past_the_window_do_not_rank(): void
+    {
+        $voters = $this->regulars(10);
+        $old = Take::create(['body' => 'Last week']);
+        $old->forceFill(['created_at' => now()->subDays(HeatRanking::WINDOW_DAYS)->subHour()])->save();
+        $this->vote($old, $voters, 5);
+
+        $this->assertNull($this->heatOf($old));
     }
 
     public function test_votes_from_drive_by_accounts_do_not_count(): void

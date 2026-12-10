@@ -85,7 +85,7 @@
         @include('livewire.partials.battleground-map', ['points' => $points, 'maxVotes' => $maxVotes, 'minVotes' => $minVotes, 'topIds' => $top->pluck('id')->all()])
 
         <flux:text class="text-xs">
-            Only votes from people who've voted on {{ \App\Support\HeatRanking::MIN_VOTER_VOTES }}+ takes count,
+            A vote only counts once its voter has voted on {{ \App\Support\HeatRanking::MIN_VOTER_VOTES }}+ other takes,
             and a take needs {{ \App\Support\HeatRanking::MIN_TAKE_VOTES }} of them to be ranked. Heat halves every {{ \App\Support\HeatRanking::HALF_LIFE_HOURS }} hours.
         </flux:text>
     @endif

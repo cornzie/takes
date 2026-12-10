@@ -31,9 +31,10 @@ class Hottest extends Component
         return view('livewire.hottest', [
             'top' => $ranked->take(5)->values(),
             // The map plots every ranked take; the top five are picked out by number.
-            'points' => $ranked->take(60)->values(),
-            'maxVotes' => max(HeatRanking::MIN_TAKE_VOTES, (int) $ranked->max('total')),
-            'minVotes' => (int) ($ranked->min('total') ?? HeatRanking::MIN_TAKE_VOTES),
+            'points' => $points = $ranked->take(60)->values(),
+            // Scale the axis to the dots actually drawn.
+            'maxVotes' => (int) ($points->max('total') ?? HeatRanking::MIN_TAKE_VOTES),
+            'minVotes' => (int) ($points->min('total') ?? HeatRanking::MIN_TAKE_VOTES),
             'fresh' => Take::query()->select(['id', 'body', 'created_at'])->latest()->limit(5)->get(),
         ]);
     }
