@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\Network\NetworkGuard;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,8 @@ class EnsureGuestIdentity
      */
     private const BOT_PATTERN = '/\\bbot\\b|bot\\/|slackbot|telegrambot|crawler|spider|slurp|facebookexternalhit|embedly|whatsapp\\/|headlesschrome|skypeuripreview/i';
 
+    public function __construct(private NetworkGuard $network) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::check()) {
@@ -42,6 +45,13 @@ class EnsureGuestIdentity
                 return redirect()->route('home');
             }
 
+            // Hosting/datacenter networks (where scripts run) can't mint guests.
+            // Real people on a VPN are pointed to log in or sign up instead.
+            $network = $this->network->check((string) $request->ip());
+            if ($network['blocked']) {
+                return redirect()->route('home')->with('network_blocked', true);
+            }
+
             $key = 'guest-create:'.$request->ip();
 
             if (RateLimiter::tooManyAttempts($key, self::PER_IP_PER_HOUR)) {
@@ -49,7 +59,7 @@ class EnsureGuestIdentity
             }
 
             RateLimiter::hit($key, 3600);
-            Auth::login($this->createGuest(), remember: true);
+            Auth::login($this->createGuest($request, $network['asn']), remember: true);
             $request->session()->regenerate();
         }
 
@@ -70,7 +80,7 @@ class EnsureGuestIdentity
         return $request->header('Purpose') === 'prefetch' || $request->header('Sec-Purpose') !== null;
     }
 
-    private function createGuest(): User
+    private function createGuest(Request $request, ?string $asn): User
     {
         $user = new User;
         $user->forceFill([
@@ -80,6 +90,9 @@ class EnsureGuestIdentity
             'email' => 'guest-'.Str::uuid().'@guests.invalid',
             'password' => Str::random(40),
             'is_guest' => true,
+            // Kept to spot bursts of look-alike guests later.
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+            'asn' => $asn,
         ])->save();
 
         return $user;

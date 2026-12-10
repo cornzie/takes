@@ -26,6 +26,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property bool $is_guest
+ * @property string|null $user_agent
+ * @property string|null $asn
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

@@ -18,6 +18,14 @@
                 </p>
             </div>
 
+            @if (session('network_blocked'))
+                <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                    Looks like you're on a VPN or a server network, so we can't start you as a guest.
+                    <a href="{{ route('login') }}" class="font-semibold underline">Log in</a> or
+                    <a href="{{ route('register') }}" class="font-semibold underline">sign up</a> to play, or switch off your VPN.
+                </div>
+            @endif
+
             <div class="flex gap-3">
                 <a href="{{ route('swipe') }}" class="rounded-lg bg-orange-500 px-6 py-3 font-semibold hover:bg-orange-400">Start swiping</a>
                 <a href="{{ route('hottest') }}" class="rounded-lg border border-zinc-700 px-6 py-3 font-semibold hover:bg-zinc-900">See the hottest</a>
