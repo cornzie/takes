@@ -36,6 +36,14 @@
                 </flux:menu.item>
             </form>
         </flux:menu.radio.group>
+        @else
+        <flux:menu.separator />
+        <form method="POST" action="{{ route('guest.leave') }}" class="w-full">
+            @csrf
+            <flux:menu.item as="button" type="submit" icon="arrow-right-end-on-rectangle" class="w-full cursor-pointer" data-test="guest-login-button">
+                {{ __('Log in or sign up') }}
+            </flux:menu.item>
+        </form>
         @endunless
     </flux:menu>
 </flux:dropdown>

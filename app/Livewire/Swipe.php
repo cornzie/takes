@@ -16,6 +16,9 @@ class Swipe extends Component
 {
     public const VOTES_PER_MINUTE = 40;
 
+    /** A whole venue may share one IP, so this is a ceiling, not a per-person cap. */
+    public const VOTES_PER_MINUTE_PER_IP = 600;
+
     #[Locked]
     public ?int $takeId = null;
 
@@ -37,11 +40,15 @@ class Swipe extends Component
 
         $userId = (int) Auth::id();
 
-        // Open mode: cap how fast any one identity can vote.
-        if (RateLimiter::tooManyAttempts("vote:{$userId}", self::VOTES_PER_MINUTE)) {
+        // Open mode: cap how fast any one identity, and any one network, can vote.
+        $byUser = "vote:{$userId}";
+        $byIp = 'vote-ip:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($byUser, self::VOTES_PER_MINUTE)
+            || RateLimiter::tooManyAttempts($byIp, self::VOTES_PER_MINUTE_PER_IP)) {
             return;
         }
-        RateLimiter::hit("vote:{$userId}", 60);
+        RateLimiter::hit($byUser, 60);
+        RateLimiter::hit($byIp, 60);
 
         $take = $this->takeId ? Take::query()->unseenBy($userId)->find($this->takeId) : null;
 

@@ -23,9 +23,16 @@ class EnsureGuestIdentity
 
     private const ANIMALS = ['Pangolin', 'Otter', 'Falcon', 'Badger', 'Llama', 'Gecko', 'Walrus', 'Lynx', 'Puffin', 'Mongoose', 'Yak', 'Narwhal'];
 
+    /** Crawlers, link previews and prefetchers: they see the landing page, never get an identity. */
+    private const BOT_PATTERN = '/bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|slack|discord|telegram|twitter|linkedin|headless/i';
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! Auth::check()) {
+            if (! $this->isRealVisit($request)) {
+                return redirect()->route('home');
+            }
+
             $key = 'guest-create:'.$request->ip();
 
             if (RateLimiter::tooManyAttempts($key, self::PER_IP_PER_HOUR)) {
@@ -38,6 +45,17 @@ class EnsureGuestIdentity
         }
 
         return $next($request);
+    }
+
+    private function isRealVisit(Request $request): bool
+    {
+        $agent = (string) $request->userAgent();
+
+        return $request->isMethod('GET')
+            && $agent !== ''
+            && ! preg_match(self::BOT_PATTERN, $agent)
+            && $request->header('Purpose') !== 'prefetch'
+            && $request->header('Sec-Purpose') === null;
     }
 
     private function createGuest(): User

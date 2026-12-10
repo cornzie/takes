@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureGuestIdentity;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,7 +14,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Hosts put the app behind a proxy; without this every visitor shares the
+        // proxy's IP and the per-IP limits become one global limit. Narrow this to
+        // your host's proxy IPs once you know them.
+        $middleware->trustProxies(at: '*');
+
+        // Create the guest identity before `auth` checks for a logged-in user.
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: EnsureGuestIdentity::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

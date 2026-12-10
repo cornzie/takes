@@ -7,6 +7,8 @@ use App\Livewire\Swipe;
 use App\Models\Take;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -29,17 +31,57 @@ class GuestModeTest extends TestCase
     public function test_the_same_visitor_keeps_one_identity(): void
     {
         $this->get(route('swipe'));
-        $this->get(route('twins'));
-        $this->get(route('hottest'));
+
+        // Drop the in-memory user so the next requests must recognise the visitor from the session.
+        Auth::forgetGuards();
+        $this->get(route('twins'))->assertOk();
+        Auth::forgetGuards();
+        $this->get(route('hottest'))->assertOk();
 
         $this->assertSame(1, User::count());
+    }
+
+    public function test_crawlers_get_the_landing_page_and_no_identity(): void
+    {
+        $this->withHeader('User-Agent', 'Slackbot-LinkExpanding 1.0')
+            ->get(route('swipe'))
+            ->assertRedirect(route('home'));
+
+        $this->assertSame(0, User::count());
+        $this->assertGuest();
+    }
+
+    public function test_a_guest_can_leave_to_log_in_with_a_real_account(): void
+    {
+        $this->get(route('swipe'));
+
+        $this->post(route('guest.leave'))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->get(route('login'))->assertOk();
+    }
+
+    public function test_unused_guests_are_pruned_after_a_day(): void
+    {
+        $stale = User::factory()->create(['is_guest' => true, 'created_at' => now()->subDays(2)]);
+        $active = User::factory()->create(['is_guest' => true, 'created_at' => now()->subDays(2)]);
+        $take = Take::create(['body' => 'Kept because someone voted']);
+        DB::table('votes')->insert(['take_id' => $take->id, 'voter_id' => $active->id, 'agree' => true]);
+        $fresh = User::factory()->create(['is_guest' => true]);
+        $account = User::factory()->create(['created_at' => now()->subDays(2)]);
+
+        $this->artisan('guests:prune')->assertSuccessful();
+
+        $this->assertModelMissing($stale);
+        $this->assertModelExists($active);
+        $this->assertModelExists($fresh);
+        $this->assertModelExists($account);
     }
 
     public function test_guest_creation_is_rate_limited_per_ip(): void
     {
         foreach (range(1, EnsureGuestIdentity::PER_IP_PER_HOUR) as $i) {
             $this->get(route('swipe'))->assertOk();
-            auth()->logout();
+            Auth::forgetGuards();
             $this->flushSession();
         }
 
