@@ -8,6 +8,7 @@ use App\Support\Network\AsnJudge;
 use App\Support\Network\NetworkGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
@@ -137,6 +138,32 @@ class NetworkGuardTest extends TestCase
 
         $this->visit()->assertOk();
         $this->assertSame(1, User::count());
+        // Even a throw leaves the backoff in place, so the next visitor doesn't retry at once.
+        $this->assertTrue(Cache::has('asn-judge-failed:AS7922'));
+        $this->assertSame(1, RateLimiter::attempts('asn-judge'));
+    }
+
+    public function test_each_ai_call_counts_once_against_the_cap(): void
+    {
+        $this->network('AS29465', 'MTN Nigeria', 'mtnnigeria.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnTrue()->getMock()->shouldReceive('judge')->once()
+            ->andReturn(['verdict' => AsnVerdict::RESIDENTIAL, 'reason' => 'Mobile carrier.']));
+
+        $this->visit()->assertOk();
+
+        $this->assertSame(1, RateLimiter::attempts('asn-judge'));
+        $this->assertFalse(Cache::has('asn-judge-failed:AS29465'));
+    }
+
+    public function test_no_api_key_skips_the_ai_without_using_the_cap(): void
+    {
+        $this->network('AS29465', 'MTN Nigeria', 'mtnnigeria.net');
+        $this->mock(AsnJudge::class, fn (MockInterface $m) => $m->allows('isConfigured')->andReturnFalse()->getMock()->shouldNotReceive('judge'));
+
+        $this->visit()->assertOk();
+
+        $this->assertSame(0, RateLimiter::attempts('asn-judge'));
+        $this->assertNull(AsnVerdict::find('AS29465'));
     }
 
     public function test_ai_calls_for_new_networks_are_capped(): void

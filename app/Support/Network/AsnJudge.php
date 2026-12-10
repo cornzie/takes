@@ -47,13 +47,13 @@ class AsnJudge
         }
         $key = (string) config('services.anthropic.key');
 
-        $client = new Client(apiKey: $key, requestOptions: [
-            // On the request path: keep it short, no retries. Failing means letting the visitor in.
-            'transporter' => new GuzzleClient(['timeout' => 5.0, 'connect_timeout' => 2.0]),
-            'maxRetries' => 0,
-        ]);
-
         try {
+            $client = new Client(apiKey: $key, requestOptions: [
+                // On the request path: keep it short, no retries. Failing means letting the visitor in.
+                'transporter' => new GuzzleClient(['timeout' => 5.0, 'connect_timeout' => 2.0]),
+                'maxRetries' => 0,
+            ]);
+
             $message = $client->messages->create(
                 model: (string) config('services.anthropic.network_model'),
                 maxTokens: 2000,

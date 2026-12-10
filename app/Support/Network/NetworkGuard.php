@@ -74,19 +74,20 @@ class NetworkGuard
         }
 
         // Spoofed or random IPs could otherwise force one AI call per new network.
-        $judged = null;
-        $allowed = RateLimiter::attempt('asn-judge', self::AI_CALLS_PER_HOUR, function () use ($info, &$judged) {
-            $judged = $this->judge->judge($info);
-        }, 3600);
-
-        if (! $allowed) {
+        // Reserve the slot before calling, so a burst of slow calls can't all slip
+        // past the cap (increment is atomic; attempt() only counts after the call).
+        if (RateLimiter::increment('asn-judge', 3600) > self::AI_CALLS_PER_HOUR) {
             return AsnVerdict::UNCLEAR;
         }
+
+        // Back off first: if judge() throws, the next visitor still skips this network.
+        Cache::put($backoff, true, now()->addMinutes(10));
+        $judged = $this->judge->judge($info);
+
         if ($judged === null) {
-            Cache::put($backoff, true, now()->addMinutes(10));
-
             return AsnVerdict::UNCLEAR;
         }
+        Cache::forget($backoff);
 
         return $this->remember($info, $judged['verdict'], 'ai', $judged['reason']);
     }
@@ -96,7 +97,8 @@ class NetworkGuard
      */
     private function remember(array $info, string $verdict, string $source, string $reason): string
     {
-        AsnVerdict::firstOrCreate(['asn' => $info['asn']], [
+        // createOrFirst: two first visits from the same network at once don't collide.
+        AsnVerdict::createOrFirst(['asn' => $info['asn']], [
             'as_name' => $info['as_name'] !== null ? mb_substr($info['as_name'], 0, 255) : null,
             'as_domain' => $info['as_domain'] !== null ? mb_substr($info['as_domain'], 0, 255) : null,
             'verdict' => $verdict,
